@@ -13,6 +13,12 @@ func encodeSegment(b []byte) string {
 // the alphabet by hand: the standard library decoder silently skips CR and LF,
 // so a compact-serialization segment could otherwise smuggle line breaks. A
 // JWS segment must be pure unpadded base64url, nothing else.
+//
+// The decoding is strict about the bits past the last byte as well. The last
+// character of a segment can carry bits that belong to no byte, and a lenient
+// decoder ignores them, so several spellings would decode to one signature:
+// a token could be altered and still verify. Only the spelling an encoder
+// produces is accepted.
 func decodeSegment(s string) ([]byte, error) {
 	for i := 0; i < len(s); i++ {
 		c := s[i]
@@ -23,5 +29,7 @@ func decodeSegment(s string) ([]byte, error) {
 			return nil, base64.CorruptInputError(i)
 		}
 	}
-	return base64.RawURLEncoding.DecodeString(s)
+	return strictEncoding.DecodeString(s)
 }
+
+var strictEncoding = base64.RawURLEncoding.Strict()

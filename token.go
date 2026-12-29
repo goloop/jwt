@@ -10,6 +10,9 @@ import (
 // never depends on map ordering.
 const header = `{"alg":"HS256","typ":"JWT"}`
 
+// signedHeader is the header as it stands in a token.
+var signedHeader = encodeSegment([]byte(header))
+
 // minKeyLen is the smallest HS256 key accepted: 32 bytes (256 bits), matching
 // the HMAC-SHA256 output size as required by RFC 7518.
 const minKeyLen = 32
@@ -53,7 +56,7 @@ func Sign(claims Claims, key []byte) (string, error) {
 		return "", err
 	}
 
-	signingInput := encodeSegment([]byte(header)) + "." + encodeSegment(payload)
+	signingInput := signedHeader + "." + encodeSegment(payload)
 	sig := sign(key, signingInput)
 	return signingInput + "." + encodeSegment(sig), nil
 }

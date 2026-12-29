@@ -83,30 +83,42 @@ func Verify(token string, key []byte, opts ...Option) (Claims, error) {
 		return Claims{}, ErrTooLarge
 	}
 
-	parts := strings.SplitN(token, ".", 4)
-	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+	// Exactly three segments, none of them empty.
+	var parts [3]string
+	var rest string
+	var ok bool
+	if parts[0], rest, ok = strings.Cut(token, "."); !ok {
+		return Claims{}, ErrMalformed
+	}
+	if parts[1], parts[2], ok = strings.Cut(rest, "."); !ok || strings.Contains(parts[2], ".") {
+		return Claims{}, ErrMalformed
+	}
+	if parts[0] == "" || parts[1] == "" || parts[2] == "" {
 		return Claims{}, ErrMalformed
 	}
 
 	// Header: reject anything but HS256, and any declared crit extension,
-	// before spending work on the signature.
-	headerBytes, err := decodeSegment(parts[0])
-	if err != nil {
-		return Claims{}, ErrMalformed
-	}
-	var hdr struct {
-		Alg  string   `json:"alg"`
-		Typ  string   `json:"typ"`
-		Crit []string `json:"crit"`
-	}
-	if err := json.Unmarshal(headerBytes, &hdr); err != nil {
-		return Claims{}, ErrMalformed
-	}
-	if hdr.Alg != "HS256" {
-		return Claims{}, ErrAlgMismatch
-	}
-	if len(hdr.Crit) > 0 {
-		return Claims{}, ErrUnsupportedCritical
+	// before spending work on the signature. The header Sign writes is the
+	// one nearly every token carries, and it is known to be fine as it is.
+	if parts[0] != signedHeader {
+		headerBytes, err := decodeSegment(parts[0])
+		if err != nil {
+			return Claims{}, ErrMalformed
+		}
+		var hdr struct {
+			Alg  string   `json:"alg"`
+			Typ  string   `json:"typ"`
+			Crit []string `json:"crit"`
+		}
+		if err := json.Unmarshal(headerBytes, &hdr); err != nil {
+			return Claims{}, ErrMalformed
+		}
+		if hdr.Alg != "HS256" {
+			return Claims{}, ErrAlgMismatch
+		}
+		if len(hdr.Crit) > 0 {
+			return Claims{}, ErrUnsupportedCritical
+		}
 	}
 
 	// Signature: verify before interpreting the payload.

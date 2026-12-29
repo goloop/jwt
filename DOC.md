@@ -110,7 +110,9 @@ The steps, in order:
 - A `crit` header is rejected: this verifier implements no extensions, so it
   never accepts a token whose producer demanded semantics it does not apply.
 - Segments must be strict base64url, so a token cannot smuggle whitespace past
-  the standard-library decoder.
+  the standard-library decoder. A segment has one spelling: the unused bits of
+  its last character must be zero, so a token cannot be altered into another
+  string that still verifies.
 - `exp` is mandatory: a token with no expiry is rejected.
 - The parser is fuzzed and never panics on malformed input.
 
